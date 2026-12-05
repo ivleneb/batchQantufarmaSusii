@@ -9,5 +9,6 @@
 *.pdf
 *.xml
 lib/cfg.json
+lib/horas_nomina.json
 __pycache__/
 

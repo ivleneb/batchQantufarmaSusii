@@ -1,6 +1,8 @@
 import sys
 sys.path.append('../')
 import pandas
+import json
+from pathlib import Path
 from gestorIncidenciasNomina import GestorIncidenciasNomina
 from gestorIncidenciasNomina import CONFIGURACION_SEDES as config_sede
 from datetime import datetime
@@ -107,6 +109,27 @@ def getPeriod():
             print("Valor no numérico en periodo ["+year+"]["+month+"].")
             continue
         
+def cargarHorasEmpleados():
+    # Ubicación de /lib/horas_nomina.json
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    JSON_PATH = BASE_DIR / "lib" / "horas_nomina.json"
+    if not JSON_PATH.exists():
+        raise FileNotFoundError(f"No se encontró el archivo de configuración: {JSON_PATH}")
+    with open(JSON_PATH, "r", encoding="utf-8") as file:
+        configuracion = json.load(file)
+    if "Q1" not in configuracion or "Q3" not in configuracion:
+        raise ValueError("El archivo horas_nomina.json debe contener las sedes Q1 y Q3.")
+    horasQ1 = configuracion["Q1"]
+    horasQ3 = configuracion["Q3"]
+    # Validar horas
+    for sede, empleados in configuracion.items():
+        if not isinstance(empleados, dict):
+            raise ValueError(f"Configuración inválida para {sede}")
+        for username, horas in empleados.items():
+            if not isinstance(horas, (int, float)) or horas < 0:
+                raise ValueError(f"Horas inválidas para {username} en {sede}: {horas}")
+    return horasQ1, horasQ3
+
 def procesarInasistenciasLogistica(gestor, businessId, sede, users, userLogistic, salarioDiarioLogistica):
     print(f"INASISTENCIA DE LOGISTICA - {sede}")
     for username in userLogistic:
@@ -185,7 +208,8 @@ def run():
     
     year, month = getPeriod()
     gestor = GestorIncidenciasNomina(configuracionSedes=config_sede, year=year, month=month)
-    
+    # Obtener horas de empleados desde JSON
+    horasQ1, horasQ2 = cargarHorasEmpleados()
     # calculo comisiones Q1
     comm = CommissionManager(5053)
     sellersCommDict = comm.run(year, month)
@@ -207,20 +231,6 @@ def run():
     salarioBaseLogistica = 1200.0
     horasSemanalesBaseLogistica = 48
     salarioDiarioLogistica = Decimal(str(round(salarioBaseLogistica/30, 2)))
-    
-
-    horasQ1 = {
-        "RUTH": 45.5,
-        "JENNY": 45.5,
-        "KATHERINE": 24
-        }
-
-    horasQ2 = {
-        "XIOMARA": 45.5,
-        "YOVANA": 45.5,
-        "KATHERINE": 0,
-        "ISAI":24
-        }
 
     # Q1
     print("Q1--------------------------")
@@ -257,7 +267,7 @@ def run():
                 continue
             bono = round(cantidad * salarioDiarioDecimalQ1*2,2)
             users[username].append(["Feriado",f"Q1 {fecha}",+float(bono)])
-
+            
     print("Jornadas Extras")        
     for username in listUser:
         registros = gestor.get(businessIdQ1,"Jornada",username)
@@ -306,9 +316,9 @@ def run():
             descuento_vencimiento = cantidad
             users[username].append(["descuento por vencidos",f"Q1 {fecha}",-float(descuento_vencimiento)])
 
-    print("Comisiones ventas")    
-    for user in horasQ1:
-        users[user].append(['Comisiones ventas', 'Q1 01-enero al 31-enero', getCommission(user, sellersCommDict)])
+    #print("Comisiones ventas")    
+    #for user in horasQ1:
+        #users[user].append(['Comisiones ventas', 'Q1 01-enero al 31-enero', getCommission(user, sellersCommDict)])
 
     print("Adelantos")
     for username in listUser:
