@@ -290,11 +290,10 @@ def increaseSoldUnitsByPackages(prodDict, packDict):
 def medsCriteria(prod, pedirVal, perVal):
 
     final = '=0'
-
-    if pedirVal < 0.5:
-        return final
-
     cja = prod.getUnitsCaja()
+
+    if pedirVal < 0.5 and cja > 1:
+        return final
 
     if cja == 0 and isFF(["TUB", "FCO"], prod.getName()):
         print("DEFAULT for TUB or FCO is 1 " + prod.getName())
@@ -317,9 +316,15 @@ def medsCriteria(prod, pedirVal, perVal):
             flag = True
             break
 
-    if not flag and perVal > 0.5:
-        final = '={val}'.format(val=1)
-
+    if not flag:
+        if cja == 1:
+            stock = prod.getStock()
+            if stock == 1 and perVal > 0.25:
+                final = '=1'
+            elif stock == 0 and pedirVal >= 0.1667:
+                final = '=1'
+        elif perVal > 0.5:
+            final = '=1'
     return final
 
 
